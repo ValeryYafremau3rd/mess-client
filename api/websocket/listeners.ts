@@ -7,7 +7,7 @@ import {
   decryptPayload,
 } from "./signal/signal";
 
-const prekeysCount = 5;
+const prekeysCount = 20;
 
 export const listen = function (socket: Socket) {
   const addMessageToChat = useMessageStore.getState().addMessageToChat;

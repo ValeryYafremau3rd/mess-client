@@ -9,14 +9,13 @@ import { socket } from "../client";
 import { SignalStore } from "./store";
 import { arrayBufferToBase64, fromBase64 } from "./signal.utils";
 
-async function generatePreKeys(startId = 1, count = 5) {
+async function generatePreKeys(startId = 1, count = 20) {
   const publicPreKeys = [];
   for (let i = 0; i < count; i++) {
     const keyId = startId + i;
     const preKey = await KeyHelper.generatePreKey(keyId);
 
-    // removed await
-    SignalStore.storePreKey(keyId, preKey);
+    await SignalStore.storePreKey(keyId, preKey);
 
     publicPreKeys.push({
       id: keyId,
@@ -26,7 +25,7 @@ async function generatePreKeys(startId = 1, count = 5) {
   return publicPreKeys;
 }
 
-export const replenishPreKeys = async function (userId, startId, count = 5) {
+export const replenishPreKeys = async function (userId, startId, count = 20) {
   try {
     socket.emit("upload_more_prekeys", {
       userId,
@@ -41,7 +40,7 @@ export const replenishPreKeys = async function (userId, startId, count = 5) {
 export const generateAndRegisterKeys = async function (
   userId,
   startId = 1,
-  count = 5,
+  count = 20,
 ) {
   try {
     let identityKeyPair;
@@ -81,8 +80,8 @@ export const generateAndRegisterKeys = async function (
       identityKeyPair,
       startId,
     );
-    //removed await
-    SignalStore.storeSignedPreKey(startId, signedPreKey);
+
+    await SignalStore.storeSignedPreKey(startId, signedPreKey);
 
     const publicBundle = {
       userId: userId,
