@@ -1,8 +1,8 @@
-import { SEARCH_USERS_QUERY } from "@/api/graphql/queries";
-import { gqlRequest } from "./request";
+import { SEARCH_USERS_QUERY } from '@/api/graphql/queries';
+import { gqlRequest } from './request';
 
 export const fetchUsersBySearch = (name: string, limit = 10) => {
-  return async ({ pageParam }: { pageParam: string[] }) => {
+  return async ({ pageParam }: { pageParam: string[] | null }) => {
     const response = await gqlRequest<any>(SEARCH_USERS_QUERY, {
       name: name,
       limit: limit,

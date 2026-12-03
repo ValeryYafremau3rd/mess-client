@@ -1,17 +1,18 @@
-import { request } from "graphql-request";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { request } from 'graphql-request';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { API_CONFIG } from '@/config/api';
 
 export const gqlRequest = async <T>(
   query: string,
   variables = {},
 ): Promise<T> => {
-  const authStore = await AsyncStorage.getItem("auth-storage");
-  const token = JSON.parse(authStore).state.token;
+  const authStore = await AsyncStorage.getItem('auth-storage');
+  const token = authStore ? JSON.parse(authStore).state?.token : undefined;
 
   return request<T>(
-    process.env.EXPO_PUBLIC_GRAPHQL_API_URL || "",
+    API_CONFIG.graphql,
     query,
     variables,
-    { Authorization: `Bearer ${token}` },
+    token ? { Authorization: `Bearer ${token}` } : {},
   );
 };

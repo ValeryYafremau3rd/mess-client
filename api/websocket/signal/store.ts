@@ -1,10 +1,15 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { base64ToUint8, fromBase64, toBase64 } from "./signal.utils";
-
+import { signalStorage } from './scoped-storage';
+import { base64ToUint8, fromBase64, toBase64 } from './signal.utils';
+import type {
+  KeyPairType,
+  PreKeyPairType,
+  SignedPreKeyPairType,
+} from '@privacyresearch/libsignal-protocol-typescript';
 
 export const SignalStore = {
   async getIdentityKeyPair() {
-    let json = await AsyncStorage.getItem("libsignal_identity_key");
+    let json = await signalStorage.getItem('libsignal_identity_key');
+    if (!json) return undefined;
 
     const keyPair = JSON.parse(json);
     const pubBytes = base64ToUint8(keyPair.pubKey);
@@ -17,12 +22,12 @@ export const SignalStore = {
   },
 
   async getLocalRegistrationId() {
-    const id = await AsyncStorage.getItem("libsignal_registration_id");
+    const id = await signalStorage.getItem('libsignal_registration_id');
     return id ? Number(id) : undefined;
   },
 
-  async loadPreKey(keyId) {
-    const json = await AsyncStorage.getItem(`prekey_${keyId}`);
+  async loadPreKey(keyId: string | number) {
+    const json = await signalStorage.getItem(`prekey_${keyId}`);
     if (!json) return undefined;
     const data = JSON.parse(json);
     return {
@@ -31,53 +36,60 @@ export const SignalStore = {
     };
   },
 
-  async storePreKey(keyId, keyPair) {
+  async storePreKey(
+    keyId: string | number,
+    keyPair: KeyPairType | PreKeyPairType,
+  ) {
+    const pair = 'keyPair' in keyPair ? keyPair.keyPair : keyPair;
     const data = {
       keyId,
-      pubKey: toBase64(keyPair.keyPair.pubKey),
-      privKey: toBase64(keyPair.keyPair.privKey),
+      pubKey: toBase64(pair.pubKey),
+      privKey: toBase64(pair.privKey),
     };
-    return await AsyncStorage.setItem(`prekey_${keyId}`, JSON.stringify(data));
+    return await signalStorage.setItem(`prekey_${keyId}`, JSON.stringify(data));
   },
 
-  async storeSignedPreKey(keyId, keyPair) {
+  async storeSignedPreKey(
+    keyId: string | number,
+    keyPair: KeyPairType | SignedPreKeyPairType,
+  ) {
+    const pair = 'keyPair' in keyPair ? keyPair.keyPair : keyPair;
     const data = {
       keyId,
-      pubKey: toBase64(keyPair.keyPair.pubKey),
-      privKey: toBase64(keyPair.keyPair.privKey),
-      signature: toBase64(keyPair.signature),
+      pubKey: toBase64(pair.pubKey),
+      privKey: toBase64(pair.privKey),
     };
-    return await AsyncStorage.setItem(
+    return await signalStorage.setItem(
       `signed_prekey_${keyId}`,
       JSON.stringify(data),
     );
   },
 
-  async loadSession(identifier) {
-    const session = await AsyncStorage.getItem(`session_${identifier}`);
+  async loadSession(identifier: string) {
+    const session = await signalStorage.getItem(`session_${identifier}`);
     return session ?? undefined;
   },
 
-  async containsSession(addressStr) {
+  async containsSession(addressStr: string) {
     try {
-      const session = await AsyncStorage.getItem(`session_${addressStr}`);
+      const session = await signalStorage.getItem(`session_${addressStr}`);
       return session !== null;
     } catch (error) {
-      console.error("Error checking session:", error);
+      console.error('Error checking session:', error);
       return false;
     }
   },
 
-  async storeSession(identifier, record) {
-    return await AsyncStorage.setItem(`session_${identifier}`, record);
+  async storeSession(identifier: string, record: string) {
+    return await signalStorage.setItem(`session_${identifier}`, record);
   },
 
-  async removePreKey(keyId) {
-    return await AsyncStorage.removeItem(`prekey_${keyId}`);
+  async removePreKey(keyId: string | number) {
+    return await signalStorage.removeItem(`prekey_${keyId}`);
   },
 
-  async loadSignedPreKey(keyId) {
-    const json = await AsyncStorage.getItem(`signed_prekey_${keyId}`);
+  async loadSignedPreKey(keyId: string | number) {
+    const json = await signalStorage.getItem(`signed_prekey_${keyId}`);
     if (!json) return undefined;
     const data = JSON.parse(json);
     return {
@@ -86,20 +98,33 @@ export const SignalStore = {
     };
   },
 
-  async removeSignedPreKey(keyId) {
-    return await AsyncStorage.removeItem(`signed_prekey_${keyId}`);
+  async removeSignedPreKey(keyId: string | number) {
+    return await signalStorage.removeItem(`signed_prekey_${keyId}`);
   },
 
-  async loadIdentityKey(identifier) {
-    return await AsyncStorage.getItem(`identity_key_${identifier}`);
+  async loadIdentityKey(identifier: string) {
+    const stored = await signalStorage.getItem(
+      `identity_key_${String(identifier).replace(/\.\d+$/, '')}`,
+    );
+    return stored ? fromBase64(stored) : undefined;
   },
 
-  async saveIdentity(identifier, key) {
-    await AsyncStorage.setItem(`identity_key_${identifier}`, key);
-    return true;
+  async saveIdentity(identifier: string, key: ArrayBuffer) {
+    const existing = await this.loadIdentityKey(identifier);
+    if (existing && toBase64(existing) !== toBase64(key)) {
+      throw new Error(
+        'Contact identity key changed. Verify the contact before resetting trust.',
+      );
+    }
+    await signalStorage.setItem(
+      `identity_key_${String(identifier).replace(/\.\d+$/, '')}`,
+      toBase64(key),
+    );
+    return Boolean(existing);
   },
 
-  async isTrustedIdentity() {
-    return true;
+  async isTrustedIdentity(identifier: string, identityKey: ArrayBuffer) {
+    const existing = await this.loadIdentityKey(identifier);
+    return !existing || toBase64(existing) === toBase64(identityKey);
   },
 };

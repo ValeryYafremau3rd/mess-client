@@ -1,15 +1,19 @@
-import { QUERY_KEYS } from "@/api/query-keys.constants";
-import { fetchMyContacts } from "@/api/rest/users.api";
-import { useQuery } from "@tanstack/react-query";
+import { QUERY_KEYS } from '@/api/query-keys.constants';
+import { fetchMyContacts } from '@/api/rest/users.api';
+import { useQuery } from '@tanstack/react-query';
+import useAuthStore from '@/store/account.store';
 
 export default function useContacts() {
-  const { data, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.REST.CONTACTS],
+  const ownerId = useAuthStore((state) => state.account.id);
+  const { data, isLoading, isError } = useQuery({
+    queryKey: [QUERY_KEYS.REST.CONTACTS, ownerId],
     queryFn: fetchMyContacts,
+    enabled: Boolean(ownerId),
   });
 
   return {
     data,
     isLoading,
+    isError,
   };
 }

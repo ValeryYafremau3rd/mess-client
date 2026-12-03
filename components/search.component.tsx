@@ -1,12 +1,22 @@
-import React from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, TextInput, View } from 'react-native';
 
-export default function Search({ searchTerm }) {
+export default function Search({
+  searchTerm,
+  placeholder = 'Search users...',
+}: {
+  searchTerm: (text: string) => void;
+  placeholder?: string;
+}) {
   return (
     <View style={styles.inputContainer}>
+      <Ionicons name="search-outline" size={20} color="#8492a6" />
       <TextInput
         style={styles.input}
-        placeholder="Search users..."
+        placeholder={placeholder}
+        accessibilityLabel={placeholder}
+        placeholderTextColor="#8492a6"
         onChangeText={searchTerm}
       />
     </View>
@@ -15,17 +25,19 @@ export default function Search({ searchTerm }) {
 
 const styles = StyleSheet.create({
   inputContainer: {
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#eee",
+    marginHorizontal: 24,
+    marginVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 16,
   },
   input: {
-    height: 45,
-    backgroundColor: "#f0f0f0",
-    borderRadius: 10,
-    paddingHorizontal: 15,
-    fontSize: 16,
-    color: "#333",
+    flex: 1,
+    height: 46,
+    paddingHorizontal: 10,
+    fontSize: 15,
+    color: '#172b4d',
   },
 });

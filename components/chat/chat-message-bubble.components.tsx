@@ -1,19 +1,52 @@
-import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import ChatImage from './chat-image.component';
+import type { MessageImage } from '@/api/files/image-crypto';
 
-export default function ChatMessageBubble({ message }) {
+export default function ChatMessageBubble({
+  message,
+}: {
+  message: {
+    id: string;
+    from: string | number;
+    to?: string | number;
+    groupId?: string;
+    sender: { name: string };
+    message?: string;
+    image?: MessageImage;
+  };
+}) {
   return (
     <View
       style={[
         styles.bubble,
-        message.sender.name === "Me" ? styles.myBubble : styles.theirBubble, // compare by id
+        message.sender.name === 'Me' ? styles.myBubble : styles.theirBubble, // compare by id
       ]}
     >
-      <View
-        style={message.sender.name === "Me" ? styles.myText : styles.theirText}
-      >
-        <Text style={styles.userName}>{message.sender.name}:</Text>
-        <Text style={styles.messageText}>{message.message}</Text>
+      <View>
+        {message.sender.name !== 'Me' && (
+          <Text style={styles.userName}>{message.sender.name}</Text>
+        )}
+        {message.image ? (
+          <ChatImage
+            image={message.image}
+            messageId={message.id}
+            from={String(message.from)}
+            to={
+              message.groupId ? `group:${message.groupId}` : String(message.to)
+            }
+          />
+        ) : null}
+        {message.message ? (
+          <Text
+            style={[
+              styles.messageText,
+              message.sender.name === 'Me' ? styles.myText : styles.theirText,
+            ]}
+          >
+            {message.message}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -21,30 +54,33 @@ export default function ChatMessageBubble({ message }) {
 
 const styles = StyleSheet.create({
   bubble: {
-    padding: 10,
-    borderRadius: 15,
-    marginBottom: 8,
-    maxWidth: "80%",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 20,
+    marginBottom: 10,
+    maxWidth: '80%',
   },
   userName: {
-    fontSize: 15,
-    fontWeight: "bold",
+    fontSize: 12,
+    fontWeight: 'bold',
     marginBottom: 2,
-    color: "#555",
+    color: '#64748b',
     opacity: 0.8,
   },
   messageText: {
-    fontSize: 18,
-    color: "#000",
+    fontSize: 16,
+    lineHeight: 23,
   },
   myBubble: {
-    alignSelf: "flex-end",
-    backgroundColor: "#0d6efd",
+    alignSelf: 'flex-end',
+    backgroundColor: '#2563eb',
+    borderBottomRightRadius: 6,
   },
   theirBubble: {
-    alignSelf: "flex-start",
-    backgroundColor: "#e9ecef",
+    alignSelf: 'flex-start',
+    backgroundColor: '#ffffff',
+    borderBottomLeftRadius: 6,
   },
-  myText: { color: "#fff" },
-  theirText: { color: "#000" },
+  myText: { color: '#fff' },
+  theirText: { color: '#172b4d' },
 });

@@ -1,15 +1,15 @@
-import { fetchUsersBySearch } from "@/api/graphql/search.api";
-import { QUERY_KEYS } from "@/api/query-keys.constants";
-import { useEffect, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { fetchUsersBySearch } from '@/api/graphql/search.api';
+import { QUERY_KEYS } from '@/api/query-keys.constants';
+import { useEffect, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
 
 export default function useSearchUsers() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedTerm, setDebouncedTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedTerm, setDebouncedTerm] = useState('');
 
   useEffect(() => {
     const handler = setTimeout(() => {
-      setDebouncedTerm(searchTerm);
+      setDebouncedTerm(searchTerm.trim());
     }, 1000);
 
     return () => clearTimeout(handler);
@@ -25,7 +25,7 @@ export default function useSearchUsers() {
   } = useInfiniteQuery({
     queryKey: [QUERY_KEYS.GRAPHQL.USERS, debouncedTerm],
     queryFn: fetchUsersBySearch(debouncedTerm),
-    initialPageParam: null,
+    initialPageParam: null as string[] | null,
     enabled: debouncedTerm.trim().length > 0,
     getNextPageParam: (lastPage) => lastPage?.nextCursor,
     staleTime: 1000,
@@ -41,8 +41,10 @@ export default function useSearchUsers() {
     data: flattenedData,
     setQuery: setSearchTerm,
     query: searchTerm,
-    isLoading,
-    isError,
+    isLoading:
+      searchTerm.trim().length > 0 &&
+      (isLoading || searchTerm.trim() !== debouncedTerm),
+    isError: searchTerm.trim() === debouncedTerm && isError,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,

@@ -1,18 +1,11 @@
+import { Buffer } from 'buffer';
 
-export const toBase64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+export const toBase64 = (buffer: ArrayBuffer) =>
+  Buffer.from(new Uint8Array(buffer)).toString('base64');
 
-export const fromBase64 = (str) =>
-  Uint8Array.from(atob(str), (c) => c.charCodeAt(0)).buffer;
+export const fromBase64 = (text: string): ArrayBuffer =>
+  Uint8Array.from(atob(text), (character) => character.charCodeAt(0)).buffer;
 
-export const base64ToUint8 = (base64) => {
-  const binString = atob(base64);
-  const size = binString.length;
-  const bytes = new Uint8Array(size);
-  for (let i = 0; i < size; i++) {
-    bytes[i] = binString.charCodeAt(i);
-  }
-  return bytes;
-};
+export const base64ToUint8 = (text: string) => new Uint8Array(fromBase64(text));
 
-export const arrayBufferToBase64 = (buffer) =>
-  Buffer.from(buffer).toString("base64");
+export const arrayBufferToBase64 = toBase64;

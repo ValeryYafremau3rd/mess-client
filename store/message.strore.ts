@@ -1,67 +1,59 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-
-interface Message {
-  from: number | string;
-  message: string;
-  sender: {
-    id: number | string;
-    name: string;
-  };
-}
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { messageTime, retainMessages } from '@/api/websocket/message-retention';
 
 interface MessageState {
   chats: Record<string, any[]>;
-  addMessageToChat: (chatId: string, message: any) => void;
+  addMessageToChat: (chatId: string, message: any) => Promise<void>;
+  pruneExpired: () => void;
   clearChat: (chatId: string) => void;
   deleteAll: () => void;
 }
 
 export const useMessageStore = create<MessageState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       chats: {},
-
-      addMessageToChat: (chatId, message) => {
-        const now = Date.now();
-        set((state) => {
-          const chatKey = String(chatId);
-          const existing = state.chats[chatKey] || [];
-
-          if (existing.some((m) => m.id === message.id)) return state;
-
-          const msgWithTime = {
+      addMessageToChat: async (chatId, message) => {
+        // persist's set returns its storage write; wait before acknowledging delivery.
+        await set((state) => {
+          const chats = retainMessages(state.chats);
+          const key = String(chatId);
+          const existing = chats[key] || [];
+          if (message.id && existing.some((item) => item.id === message.id))
+            return { chats };
+          const next = {
             ...message,
-            localTimestamp: message.localTimestamp || now,
+            localTimestamp: message.localTimestamp || Date.now(),
           };
-
           return {
-            chats: {
-              ...state.chats,
-              [chatKey]: [...existing, msgWithTime].sort(
-                (a, b) => b.localTimestamp - a.localTimestamp,
+            chats: retainMessages({
+              ...chats,
+              [key]: [...existing, next].sort(
+                (a, b) => messageTime(b) - messageTime(a),
               ),
-            },
+            }),
           };
         });
       },
-
+      pruneExpired: () =>
+        set((state) => ({ chats: retainMessages(state.chats) })),
       clearChat: (chatId) =>
         set((state) => {
-          const newChats = { ...state.chats };
-          delete newChats[chatId];
-          return { chats: newChats };
+          const chats = { ...state.chats };
+          delete chats[String(chatId)];
+          return { chats };
         }),
-
-      deleteAll: () =>
-        set(() => {
-          return { chats: {} };
-        }),
+      deleteAll: () => set({ chats: {} }),
     }),
     {
-      name: "chat-storage",
-      storage: createJSONStorage(() => AsyncStorage)
+      name: 'chat-storage',
+      storage: createJSONStorage(() => AsyncStorage),
+      merge: (persisted: any, current) => ({
+        ...current,
+        chats: retainMessages(persisted?.chats || {}),
+      }),
     },
   ),
 );

@@ -1,11 +1,11 @@
-import { Buffer } from "buffer";
-import * as Crypto from "expo-crypto";
-import "react-native-get-random-values";
+import { Buffer } from 'buffer';
+import { getRandomValues } from 'expo-crypto';
+import 'react-native-get-random-values';
 
-global.Buffer = Buffer;
+globalThis.Buffer = Buffer;
 
-const randomBytes = (size) => {
-  const bytes = Crypto.getRandomValues(new Uint8Array(size));
+const randomBytes = (size: number) => {
+  const bytes = getRandomValues(new Uint8Array(size));
   return Buffer.from(bytes);
 };
 
@@ -16,12 +16,16 @@ const nodeCryptoMock = {
   },
 };
 
-global.nodeCrypto = nodeCryptoMock;
+const runtime = globalThis as typeof globalThis & {
+  nodeCrypto?: typeof nodeCryptoMock;
+  crypto: Crypto & { randomBytes?: typeof randomBytes };
+};
+runtime.nodeCrypto = nodeCryptoMock;
 
 try {
-  if (!global.crypto || !global.crypto.randomBytes) {
-    global.crypto = Object.assign(global.crypto || {}, nodeCryptoMock);
+  if (!runtime.crypto || !runtime.crypto.randomBytes) {
+    runtime.crypto = Object.assign(runtime.crypto || {}, nodeCryptoMock);
   }
-} catch (e) {
-  console.log("Global.crypto is read-only, using global.nodeCrypto fallback.");
+} catch {
+  /* Browsers may expose a read-only crypto object. */
 }

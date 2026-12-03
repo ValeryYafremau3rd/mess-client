@@ -1,44 +1,102 @@
-import { useState, useEffect } from "react";
-import { View, TextInput, Text, StyleSheet } from "react-native";
+import { useState, useEffect } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  View,
+  TextInput,
+  Text,
+  StyleSheet,
+} from 'react-native';
 
-const UserEdit = ({ user, onChange }) => {
-  const [localUser, setLocalUser] = useState(user);
+type Props = {
+  user: { id?: number; name?: string };
+  onChange: (user: { name: string }) => Promise<unknown>;
+  saving?: boolean;
+};
 
+export default function UserEdit({ user, onChange, saving = false }: Props) {
+  const [name, setName] = useState(user.name || '');
+  const [error, setError] = useState('');
   useEffect(() => {
-    const timer = setTimeout(() => onChange(localUser), 1000);
-    return () => clearTimeout(timer);
-  }, [localUser, onChange]);
+    setName(user.name || '');
+  }, [user.name]);
+  const changed = name.trim() !== (user.name || '');
+  const canSave = changed && Boolean(name.trim()) && !saving;
+
+  const save = async () => {
+    if (!canSave) return;
+    setError('');
+    try {
+      await onChange({ name: name.trim() });
+    } catch {
+      setError('Your name could not be saved. Please try again.');
+    }
+  };
 
   return (
     <View style={styles.container}>
-      <Text>User id: {localUser.id}</Text>
-      <View style={styles.row}>
-        <Text>User name: </Text>
-        <TextInput
-          style={styles.input}
-          value={localUser.name}
-          onChangeText={(name) => setLocalUser({ ...localUser, name })}
-        />
-      </View>
+      <Text style={styles.label}>Display name</Text>
+      <TextInput
+        accessibilityLabel="Display name"
+        style={styles.input}
+        value={name}
+        onChangeText={setName}
+        onSubmitEditing={save}
+        editable={!saving}
+        maxLength={64}
+        placeholder="Choose a name"
+        placeholderTextColor="#94a3b8"
+        returnKeyType="done"
+      />
+      <Text style={styles.hint}>
+        This is how you appear in contacts and conversations.
+      </Text>
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        disabled={!canSave}
+        onPress={save}
+        style={[styles.button, !canSave && styles.disabled]}
+      >
+        {saving ? (
+          <ActivityIndicator color="#ffffff" />
+        ) : (
+          <Text style={styles.buttonText}>Save changes</Text>
+        )}
+      </Pressable>
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 10,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 5,
-  },
+  container: { width: '100%', gap: 10 },
+  label: { fontSize: 13, fontWeight: '600', color: '#475569' },
   input: {
+    backgroundColor: '#f1f5f9',
     borderWidth: 1,
-    backgroundColor: "#fff",
-    borderColor: "#ccc",
-    flex: 1,
-    padding: 5,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    color: '#172b4d',
   },
+  hint: { fontSize: 12, lineHeight: 18, color: '#8492a6' },
+  button: {
+    marginTop: 6,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 20,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#2563eb',
+    borderRadius: 14,
+  },
+  disabled: { backgroundColor: '#e8edf4' },
+  buttonText: { color: '#ffffff', fontSize: 14, fontWeight: '600' },
+  error: { color: '#b91c1c', fontSize: 13 },
 });
-export default UserEdit;

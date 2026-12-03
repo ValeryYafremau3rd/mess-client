@@ -1,3 +1,3 @@
-import "./polyfills/buffer.polyfill";
+import './polyfills/buffer.polyfill';
 
-import "expo-router/entry";
+import 'expo-router/entry';

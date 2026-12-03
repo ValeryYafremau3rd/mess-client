@@ -1,19 +1,13 @@
-import { QUERY_KEYS } from "@/api/query-keys.constants";
-import {
-  addContact,
-  fetchMyContacts,
-  removeContact,
-} from "@/api/rest/users.api";
-import { CONTACT } from "@/types/types";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QUERY_KEYS } from '@/api/query-keys.constants';
+import { addContact, removeContact } from '@/api/rest/users.api';
+import { CONTACT } from '@/types/types';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import useContacts from './useContacts';
 
 export default function useContactToggle() {
   const queryClient = useQueryClient();
 
-  const { data: myContacts = [] } = useQuery({
-    queryKey: [QUERY_KEYS.REST.CONTACTS],
-    queryFn: fetchMyContacts,
-  });
+  const { data: myContacts = [] } = useContacts();
 
   const removeMutation = useMutation({
     mutationFn: removeContact,
@@ -31,14 +25,16 @@ export default function useContactToggle() {
 
   return {
     toggleContact: function (id: number) {
-      if (myContacts.find((contact: CONTACT) => contact.id === id)) {
+      if (
+        myContacts.find((contact: CONTACT) => String(contact.id) === String(id))
+      ) {
         return {
-          text: "Remove",
-          toggleMutation: removeMutation.mutate,
+          text: 'Remove',
+          toggleMutation: removeMutation.mutateAsync,
         };
       }
       return {
-        text: "Add",
+        text: 'Add',
         toggleMutation: addMutation.mutate,
       };
     },
