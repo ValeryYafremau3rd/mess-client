@@ -11,6 +11,12 @@ import type { ChatMessage } from '@/components/chat/message-presentation';
 
 type Deletion = { chatId: string; messageId?: string; cutoff: number };
 
+/** Token renewal preserves the account owning an established socket. */
+function accountScope() {
+  const { token, account } = useAuthStore.getState();
+  return token && account.id !== undefined ? String(account.id) : '';
+}
+
 export async function applyDeletion(data: Deletion) {
   if (!data?.chatId || !Number.isFinite(data.cutoff)) return;
   if (!data.messageId) return clearLocalHistory(data.chatId, data.cutoff);
@@ -31,15 +37,15 @@ export async function applyDeletion(data: Deletion) {
 }
 
 export function listenDeletions(connection: Socket) {
-  const token = useAuthStore.getState().token;
+  const owner = accountScope();
   connection.on('CHAT_DELETED', (data: Deletion) => {
-    if (useAuthStore.getState().token === token) void applyDeletion(data);
+    if (owner && accountScope() === owner) void applyDeletion(data);
   });
 }
 
 async function requestDeletion(chatId: string, messageId?: string) {
   const connection = socket;
-  const token = useAuthStore.getState().token;
+  const owner = accountScope();
   if (!connection?.connected)
     throw new Error('Connect before deleting for recipients');
   let ticket: string | undefined;
@@ -50,13 +56,13 @@ async function requestDeletion(chatId: string, messageId?: string) {
   } else if (chatId.startsWith('channel:')) {
     await syncChannelRooms(connection);
   }
-  if (useAuthStore.getState().token !== token || connection !== socket)
+  if (!owner || accountScope() !== owner || connection !== socket)
     throw new Error('Account changed');
   const result = await connection
     .timeout(10000)
     .emitWithAck('DELETE_CHAT', { chatId, messageId, ticket });
   if (!result?.success) throw new Error(result?.error || 'Deletion failed');
-  if (useAuthStore.getState().token === token)
+  if (accountScope() === owner && connection === socket)
     await applyDeletion(result.deletion);
 }
 

@@ -161,18 +161,14 @@ test('remote clear uses its server cutoff and preserves messages received after 
   const { store, app } = await setup();
   const { clearLocalHistory } = app.load('api/local-history.ts');
   const cutoff = Date.now() - 5000;
-  await store
-    .getState()
-    .addMessageToChat('group:1', {
-      id: 'old',
-      createdAt: new Date(cutoff - 1).toISOString(),
-    });
-  await store
-    .getState()
-    .addMessageToChat('group:1', {
-      id: 'new',
-      createdAt: new Date(cutoff + 1).toISOString(),
-    });
+  await store.getState().addMessageToChat('group:1', {
+    id: 'old',
+    createdAt: new Date(cutoff - 1).toISOString(),
+  });
+  await store.getState().addMessageToChat('group:1', {
+    id: 'new',
+    createdAt: new Date(cutoff + 1).toISOString(),
+  });
   await clearLocalHistory('group:1', cutoff);
   assert.deepEqual(
     store.getState().chats['group:1'].map((message) => message.id),
@@ -181,12 +177,10 @@ test('remote clear uses its server cutoff and preserves messages received after 
   assert.equal(store.getState().deletedMessages.new, undefined);
   await clearLocalHistory('group:1', cutoff - 1000);
   assert.equal(store.getState().clearedChats['group:1'], cutoff);
-  await store
-    .getState()
-    .addMessageToChat('group:1', {
-      id: 'delayed',
-      createdAt: new Date(cutoff - 1).toISOString(),
-    });
+  await store.getState().addMessageToChat('group:1', {
+    id: 'delayed',
+    createdAt: new Date(cutoff - 1).toISOString(),
+  });
   assert.deepEqual(
     store.getState().chats['group:1'].map((message) => message.id),
     ['new'],
@@ -212,6 +206,9 @@ test('recipient deletion requests wait for server acceptance and incoming room e
     './client': { socket: connection },
     './channels': { syncChannelRooms: async () => {} },
     '@/api/rest/client': {},
+    '@/store/account.store': {
+      getState: () => ({ token: 'token', account: { id: 1 } }),
+    },
   });
   const { useMessageStore: store } = app.load('store/message.strore.ts');
   await store.persist.rehydrate();
@@ -238,4 +235,51 @@ test('recipient deletion requests wait for server acceptance and incoming room e
   assert.equal(store.getState().chats['2'], undefined);
   connection.connected = false;
   await assert.rejects(() => deletion.deleteChatHistory('2', true), /Connect/);
+});
+
+test('live deletions continue after token refresh and ignore events after an account switch', async () => {
+  const handlers = {};
+  const connection = {
+    on: (event, handler) => {
+      handlers[event] = handler;
+    },
+  };
+  let auth = { token: 'original-token', account: { id: 1 } };
+  const app = runtime('1', connection, {
+    './client': { socket: connection },
+    './channels': {},
+    '@/api/rest/client': {},
+    '@/store/account.store': { getState: () => auth },
+  });
+  const { useMessageStore: store } = app.load('store/message.strore.ts');
+  await store.persist.rehydrate();
+  const { listenDeletions } = app.load('api/websocket/deletion.ts');
+  listenDeletions(connection);
+  const createdAt = new Date(Date.now() - 1000).toISOString();
+  await store.getState().addMessageToChat('2', { id: 'remove', createdAt });
+  let updates = 0;
+  const unsubscribe = store.subscribe(() => {
+    updates++;
+  });
+  auth = { ...auth, token: 'renewed-token' };
+  handlers.CHAT_DELETED({
+    chatId: '2',
+    messageId: 'remove',
+    cutoff: Date.now(),
+  });
+  assert.equal(store.getState().chats['2'], undefined);
+  assert.ok(updates > 0, 'mounted chat subscriptions must update immediately');
+  await store
+    .getState()
+    .addMessageToChat('group:3', { id: 'group', createdAt });
+  handlers.CHAT_DELETED({ chatId: 'group:3', cutoff: Date.now() });
+  assert.equal(store.getState().chats['group:3'], undefined);
+  await store.getState().addMessageToChat('2', { id: 'keep', createdAt });
+  auth = { token: 'another-account', account: { id: 9 } };
+  handlers.CHAT_DELETED({ chatId: '2', messageId: 'keep', cutoff: Date.now() });
+  assert.equal(store.getState().chats['2'][0].id, 'keep');
+  auth = { token: '', account: { id: 1 } };
+  handlers.CHAT_DELETED({ chatId: '2', messageId: 'keep', cutoff: Date.now() });
+  assert.equal(store.getState().chats['2'][0].id, 'keep');
+  unsubscribe();
 });
