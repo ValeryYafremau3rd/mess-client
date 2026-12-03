@@ -3,15 +3,17 @@
   "main": "web-entry.js",
   "version": "1.0.0",
   "scripts": {
-    "test:messages": "node --test tests/message-flow.test.cjs tests/groups-flow.test.cjs tests/android-crypto.test.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "test:unit": "node --test tests/*.unit.test.cjs tests/message-presentation.test.cjs tests/developer-settings.test.cjs",
+    "test:messages": "node --test tests/message-flow.test.cjs tests/groups-flow.test.cjs tests/android-crypto.test.cjs tests/message-presentation.test.cjs tests/channels-flow.test.cjs tests/image-crypto.test.cjs tests/signal-flow.test.cjs",
     "start": "npx expo start",
     "web": "npm run web:single",
-    "web:compose": "cross-env EXPO_NO_DOTENV=1 node --env-file=.env.docker-compose node_modules/expo/bin/cli start --clear --web",
-    "web:single": "cross-env EXPO_NO_DOTENV=1 node --env-file=.env.single-service node_modules/expo/bin/cli start --clear --web",
-    "web:production": "cross-env EXPO_NO_DOTENV=1 node --env-file=.env.production node_modules/expo/bin/cli start --clear --web",
+    "web:compose": "node scripts/prepare-apk-download.cjs && cross-env EXPO_NO_DOTENV=1 node --env-file=.env.docker-compose node_modules/expo/bin/cli start --clear --web",
+    "web:single": "node scripts/prepare-apk-download.cjs && cross-env EXPO_NO_DOTENV=1 node --env-file=.env.single-service node_modules/expo/bin/cli start --clear --web",
+    "web:production": "node scripts/prepare-apk-download.cjs && cross-env EXPO_NO_DOTENV=1 node --env-file=.env.production node_modules/expo/bin/cli start --clear --web",
     "electron:dev": "electron main.js",
-    "build:web": "npx expo export --platform web",
-    "build:web:production": "cross-env EXPO_NO_DOTENV=1 node --env-file=.env.production node_modules/expo/bin/cli export --platform web",
+    "build:web": "node scripts/prepare-apk-download.cjs && npx expo export --platform web",
+    "build:web:production": "node scripts/prepare-apk-download.cjs && cross-env EXPO_NO_DOTENV=1 node --env-file=.env.production node_modules/expo/bin/cli export --platform web",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "lint": "eslint .",
@@ -22,7 +24,8 @@
     "build:android": "expo export --platform android",
     "android:prebuild": "expo prebuild --platform android --no-install",
     "test:settings": "node --test tests/developer-settings.test.cjs",
-    "build:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-apk.ps1"
+    "build:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
+    "build:apk:release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-apk.ps1 -Release"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",

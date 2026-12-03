@@ -3,6 +3,13 @@ import Avatar from '@/components/avatar.component';
 import ConversationRow from './conversation-row.component';
 import useConfirmation from '@/hooks/useConfirmation';
 
+/**
+ * Render a private conversation row with an account avatar and a confirmed contact-removal action.
+ *
+ * @param props - Component properties.
+ * @param props.item - Conversation or contact row data.
+ * @returns The conversation row and its confirmation dialog.
+ */
 export default function ChatListItem({ item }: { item: any }) {
   const confirmation = useConfirmation();
   const { text, toggleMutation } = useContactToggle().toggleContact(item.id);

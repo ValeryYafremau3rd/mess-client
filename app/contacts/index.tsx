@@ -11,6 +11,11 @@ import { StyleSheet, View } from 'react-native';
 import AccountGate from '@/components/account-gate.component';
 import PageHeader from '@/components/page-header.component';
 
+/**
+ * Gate the contact and private-conversation browser behind account access.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 export default function ContactListPage() {
   return (
     <AccountGate>
@@ -19,6 +24,11 @@ export default function ContactListPage() {
   );
 }
 
+/**
+ * Combine saved contacts and recent private conversations, or show paginated user-search results.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 function ContactListContent() {
   const { data: contacts } = useContacts();
   const chats = useMessageStore((state) => state.chats);
@@ -27,6 +37,7 @@ function ContactListContent() {
     () => mergeConversations(contacts || [], chats, String(account?.id)),
     [contacts, chats, account?.id],
   );
+
   const {
     data: searchResults,
     setQuery,

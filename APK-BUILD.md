@@ -14,6 +14,12 @@ native build paths on Windows, and removes that mapping when the build finishes.
 
 Output: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+For a standalone production APK, run `npm run build:apk:release`.
+The release APK is moved to `app-release.apk` in the client root.
+Web start/export commands copy this file to `public/app-release.apk`, so the
+web Account page can offer **Download Android APK** at `/app-release.apk`.
+Commit the root APK when updating the download on the deployed website.
+
 To check the installed tools without building:
 
 ```powershell

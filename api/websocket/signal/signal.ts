@@ -4,6 +4,13 @@ import { socket } from '../client';
 import { SignalStore } from './store';
 import { arrayBufferToBase64, fromBase64 } from './signal.utils';
 
+/**
+ * Allocate increasing one-time prekey IDs, store private key pairs locally and collect their public counterparts.
+ *
+ * @param [startId=1] - Minimum prekey ID; persisted allocation state may increase it.
+ * @param [count=20] - Number of prekeys to generate.
+ * @returns Public prekeys ready for upload.
+ */
 async function generatePreKeys(startId = 1, count = 20) {
   const { KeyHelper } = await loadSignal();
   const publicPreKeys = [];
@@ -26,6 +33,14 @@ async function generatePreKeys(startId = 1, count = 20) {
   return publicPreKeys;
 }
 
+/**
+ * Generate and upload additional one-time prekeys. Failures are logged rather than propagated.
+ *
+ * @param userId - Account registering the new public keys.
+ * @param startId - Last prekey ID reported by the server.
+ * @param [count=20] - Number of new prekeys to generate.
+ * @returns A promise that resolves after the operation completes.
+ */
 export const replenishPreKeys = async function (
   userId: string | number,
   startId: number,
@@ -43,6 +58,14 @@ export const replenishPreKeys = async function (
   }
 };
 
+/**
+ * Reuse or create the local identity, generate signed and one-time prekeys, then register the public bundle. Failures are logged.
+ *
+ * @param userId - Account whose public bundle is registered.
+ * @param [startId=1] - Minimum starting ID for generated one-time prekeys.
+ * @param [count=20] - Number of one-time prekeys to include.
+ * @returns A promise that resolves after the operation completes.
+ */
 export const generateAndRegisterKeys = async function (
   userId: string | number,
   startId = 1,
@@ -112,16 +135,27 @@ export const generateAndRegisterKeys = async function (
     const result = await socket
       .timeout(10000)
       .emitWithAck('register_keys', publicBundle);
+
     if (!result?.success) throw new Error('Key registration was not accepted');
+
     console.log('Keys successfully registered');
   } catch (error) {
     console.error('Generation Error:', error);
   }
 };
 
+/**
+ * Decrypt a Signal payload and enforce identity pinning before accepting a prekey message.
+ *
+ * @param payload - Signal message type and binary ciphertext body.
+ * @param remoteId - Sender account identifier used to locate the Signal session.
+ * @returns The parsed JSON payload, or decrypted text when it is not JSON.
+ * @throws When the sender identity changes or Signal authentication/decryption fails.
+ */
 export async function decryptPayload(payload: any, remoteId: string | number) {
   const { SignalProtocolAddress, SessionCipher } = await loadSignal();
   const remoteAddress = new SignalProtocolAddress(String(remoteId), 1);
+
   if (payload?.type === 3) {
     // This library version omits await on its receiving-side trust check.
     const { PreKeyWhisperMessage } =
@@ -137,6 +171,7 @@ export async function decryptPayload(payload: any, remoteId: string | number) {
       );
     }
   }
+
   const sessionCipher = new SessionCipher(SignalStore, remoteAddress);
   const plaintext =
     payload?.type === 3
@@ -144,6 +179,7 @@ export async function decryptPayload(payload: any, remoteId: string | number) {
       : await sessionCipher.decryptWhisperMessage(payload.body, 'binary');
 
   const decoded = new TextDecoder().decode(new Uint8Array(plaintext));
+
   try {
     return JSON.parse(decoded);
   } catch {
@@ -151,6 +187,14 @@ export async function decryptPayload(payload: any, remoteId: string | number) {
   }
 }
 
+/**
+ * Build a Signal session from the recipient bundle when needed, then encrypt JSON content using the pinned recipient identity.
+ *
+ * @param recipientId - Recipient account identifier.
+ * @param data - JSON-serializable message content.
+ * @returns The Signal ciphertext envelope with the local registration ID.
+ * @throws When recipient keys are unavailable, identity trust fails or encryption cannot complete.
+ */
 export async function encryptPayload(recipientId: string | number, data: any) {
   const { SignalProtocolAddress, SessionCipher, SessionBuilder } =
     await loadSignal();
@@ -167,7 +211,10 @@ export async function encryptPayload(recipientId: string | number, data: any) {
     const res = await socket
       .timeout(10000)
       .emitWithAck('get_bundle', String(recipientId));
-    if (res?.error || !res?.identityKey || !res?.signedPreKey) {
+    const hasUnavailableRecipientKeys =
+      res?.error || !res?.identityKey || !res?.signedPreKey;
+
+    if (hasUnavailableRecipientKeys) {
       throw new Error(
         res?.error || 'Recipient encryption keys are unavailable',
       );

@@ -4,6 +4,11 @@ import { useMessageStore } from '@/store/message.strore';
 import { queryClient } from './query-client';
 
 let expiring: Promise<void> | undefined;
+/**
+ * Clear the current account, chats, query cache and account-scoped Signal data. Concurrent callers share the same cleanup operation.
+ *
+ * @returns A promise that resolves after the operation completes.
+ */
 export function expireLocalAccount() {
   if (expiring) return expiring;
   expiring = (async () => {

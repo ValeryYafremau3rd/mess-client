@@ -23,10 +23,27 @@ const useAuthStore = create<AuthState>()(
       token: '',
       account: {},
 
+      /**
+       * Replace the persisted access token for the current account.
+       *
+       * @param token - Account JWT returned by the backend.
+       * @returns No value; updates the associated state or resources.
+       */
       setToken: (token: string) => set({ token }),
 
+      /**
+       * Replace the persisted current-account profile.
+       *
+       * @param user - User profile returned by the backend.
+       * @returns No value; updates the associated state or resources.
+       */
       setUser: (user: User) => set({ account: user }),
 
+      /**
+       * Clear the locally persisted account and token without calling the backend.
+       *
+       * @returns No value; updates the associated state or resources.
+       */
       deleteAccount: () =>
         set({
           token: '',

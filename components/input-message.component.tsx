@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Image,
+  ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +14,16 @@ import * as ImagePicker from 'expo-image-picker';
 import { Buffer } from 'buffer';
 import { inspectImage, MAX_IMAGE_BYTES } from '@/api/files/image-crypto';
 
+/**
+ * Compose text with an optional validated image, preserve failed drafts and prevent overlapping sends.
+ *
+ * @param props - Component properties.
+ * @param props.sendMessage - Asynchronous callback publishing the composed text and optional image.
+ * @param [props.allowImages=true] - Whether image selection is available.
+ * @param [props.placeholder='Type a message...'] - Text displayed while the input is empty.
+ * @param [props.imageHint='Encrypted - expires in 1 hour'] - Supporting text describing the selected attachment.
+ * @returns The message composer and selected-image preview.
+ */
 export default function InputMessage({
   sendMessage,
   allowImages = true,
@@ -31,9 +43,20 @@ export default function InputMessage({
   const [image, setImage] = useState<ImagePicker.ImagePickerAsset>();
   const [imageError, setImageError] = useState('');
   const [picking, setPicking] = useState(false);
+  const sendInProgress = useRef(false);
+
+  const canSend = Boolean(msg.trim() || image) && !sending && !picking;
+  const canAttachImage = !sending && !picking && !image;
+
+  /**
+   * Select a single image with base64 data and validate its type, dimensions and byte size before attaching it.
+   *
+   * @returns A promise that resolves after the operation completes.
+   */
   const chooseImage = async () => {
     setImageError('');
     setPicking(true);
+
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
@@ -41,11 +64,18 @@ export default function InputMessage({
         base64: true,
         quality: 0.9,
       });
+
       if (result.canceled) return;
+
       const selected = result.assets[0];
-      if (!selected.base64 || (selected.fileSize || 0) > MAX_IMAGE_BYTES)
+      const imageBase64 = selected.base64;
+      const hasInvalidSelectedImage =
+        !imageBase64 || (selected.fileSize || 0) > MAX_IMAGE_BYTES;
+
+      if (hasInvalidSelectedImage)
         throw new Error('Choose one image up to 1 MB');
-      inspectImage(new Uint8Array(Buffer.from(selected.base64, 'base64')));
+
+      inspectImage(new Uint8Array(Buffer.from(imageBase64, 'base64')));
       setImage(selected);
     } catch (error) {
       setImageError(
@@ -56,22 +86,34 @@ export default function InputMessage({
     }
   };
 
+  /**
+   * Submit the current text/image draft once and clear it only after success; keep it on failure.
+   *
+   * @returns A promise that resolves after the operation completes.
+   */
   const handleSend = async () => {
-    if ((!msg.trim() && !image) || sending || picking) return;
+    const shouldSkipSend = !canSend || sendInProgress.current;
+
+    if (shouldSkipSend) return;
+
+    sendInProgress.current = true;
     setSending(true);
+
     try {
       await sendMessage(msg, image);
+
       setMsg('');
       setImage(undefined);
     } catch {
       // Keep the draft; the conversation screen displays the send error.
     } finally {
+      sendInProgress.current = false;
       setSending(false);
     }
   };
 
   return (
-    <View style={{ backgroundColor: '#ffffff' }}>
+    <View style={styles.composer}>
       {image ? (
         <View style={styles.preview}>
           <Image
@@ -107,38 +149,64 @@ export default function InputMessage({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Attach one image, up to 1 MB"
-            disabled={sending || picking || Boolean(image)}
+            disabled={!canAttachImage}
             onPress={chooseImage}
             style={{
               padding: 8,
               marginRight: 6,
-              opacity: image || sending ? 0.4 : 1,
+              opacity: canAttachImage ? 1 : 0.4,
             }}
           >
-            <Ionicons name="image-outline" size={25} color="#2563eb" />
+            {picking ? (
+              <ActivityIndicator color="#2563eb" />
+            ) : (
+              <Ionicons name="image-outline" size={25} color="#2563eb" />
+            )}
           </Pressable>
         ) : null}
         <TextInput
           value={msg}
           editable={!sending}
+          accessibilityLabel="Message"
+          multiline
+          submitBehavior="newline"
           onChangeText={setMsg}
-          onSubmitEditing={handleSend}
+          onKeyPress={(event) => {
+            const nativeEvent =
+              event.nativeEvent as typeof event.nativeEvent & {
+                shiftKey?: boolean;
+                isComposing?: boolean;
+                keyCode?: number;
+              };
+            const shouldSendOnEnter =
+              Platform.OS === 'web' &&
+              nativeEvent.key === 'Enter' &&
+              !nativeEvent.shiftKey &&
+              !nativeEvent.isComposing &&
+              nativeEvent.keyCode !== 229;
+
+            if (shouldSendOnEnter) {
+              event.preventDefault();
+              void handleSend();
+            }
+          }}
           placeholder={placeholder}
           placeholderTextColor="#8492a6"
           style={styles.input}
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Send message"
-          disabled={(!msg.trim() && !image) || sending || picking}
-          style={[
-            styles.sendButton,
-            ((!msg.trim() && !image) || sending || picking) &&
-              styles.sendDisabled,
-          ]}
+          accessibilityLabel={sending ? 'Sending message' : 'Send message'}
+          accessibilityState={{ disabled: !canSend, busy: sending }}
+          disabled={!canSend}
+          style={[styles.sendButton, !canSend && styles.sendDisabled]}
           onPress={handleSend}
         >
-          <Ionicons name="arrow-up" size={23} color="#ffffff" />
+          {sending ? (
+            <ActivityIndicator color="#ffffff" />
+          ) : (
+            <Ionicons name="arrow-up" size={23} color="#ffffff" />
+          )}
         </Pressable>
       </View>
     </View>
@@ -146,6 +214,7 @@ export default function InputMessage({
 }
 
 const styles = StyleSheet.create({
+  composer: { backgroundColor: '#fff' },
   preview: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -167,6 +236,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    maxHeight: 140,
+    minHeight: 44,
+    textAlignVertical: 'top',
     backgroundColor: '#f1f5f9',
     borderRadius: 24,
     paddingHorizontal: 18,

@@ -31,6 +31,14 @@ const items = [
   },
 ] as const;
 
+/**
+ * Render collapsible desktop navigation with account-gated conversation tabs.
+ *
+ * @param props - Component properties.
+ * @param props.state - Tab-navigation state describing the active route.
+ * @param props.navigation - Navigation controller used to switch tabs.
+ * @returns The desktop navigation sidebar.
+ */
 export default function DesktopNavigation({
   state,
   navigation,
@@ -38,6 +46,7 @@ export default function DesktopNavigation({
   const { hasAccount } = useAccountAccess();
   const [expanded, setExpanded] = useState(true);
   const current = state.routes[state.index].name;
+
   return (
     <View style={[styles.sidebar, { width: expanded ? 216 : 76 }]}>
       <View style={[styles.header, !expanded && styles.foldedHeader]}>
@@ -64,9 +73,12 @@ export default function DesktopNavigation({
       <View style={styles.menu} accessibilityRole="tablist">
         {items.map((item) => {
           const route = state.routes.find((route) => route.name === item.route);
+
           if (!route) return null;
+
           const disabled =
             item.disabled || (item.route !== 'account/index' && !hasAccount);
+
           const selected =
             !disabled &&
             (current === item.route ||
@@ -75,6 +87,7 @@ export default function DesktopNavigation({
               (item.route === 'channels/index' &&
                 current.startsWith('channels/')) ||
               (item.route === 'groups/index' && current.startsWith('groups/')));
+
           return (
             <Pressable
               key={item.route}

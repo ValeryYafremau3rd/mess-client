@@ -2,6 +2,14 @@ import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+/**
+ * Render a search field that forwards text changes to its caller.
+ *
+ * @param props - Component properties.
+ * @param props.searchTerm - Callback receiving each change to the search text.
+ * @param [props.placeholder='Search users...'] - Text displayed while the input is empty.
+ * @returns The search input.
+ */
 export default function Search({
   searchTerm,
   placeholder = 'Search users...',

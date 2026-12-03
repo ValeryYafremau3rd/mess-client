@@ -24,6 +24,11 @@ import { queryClient } from '@/api/query-client';
 import useConfirmation from '@/hooks/useConfirmation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+/**
+ * Edit backend host and port overrides, requiring confirmation before clearing the local session and switching servers.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 export default function DeveloperOptions() {
   const confirmation = useConfirmation();
   const insets = useSafeAreaInsets();
@@ -32,9 +37,17 @@ export default function DeveloperOptions() {
   const defaultAddress = DEFAULT_API_CONFIG.rest
     ? new URL(DEFAULT_API_CONFIG.rest).hostname
     : '';
+
+  /**
+   * Validate endpoint overrides and request confirmation before changing servers and clearing the local session.
+   *
+   * @param value - Requested host and per-service port overrides.
+   * @returns No value; updates the associated state or resources.
+   */
   const apply = (value: ServerOptions) => {
     setError('');
     let normalized: ServerOptions;
+
     try {
       normalized = normalizeServerOptions(value);
     } catch (reason) {
@@ -43,10 +56,12 @@ export default function DeveloperOptions() {
       );
       return;
     }
+
     if (JSON.stringify(normalized) === JSON.stringify(getServerOptions())) {
       setOptions(normalized);
       return;
     }
+
     confirmation.ask({
       title: 'Change server settings?',
       message:
@@ -66,6 +81,7 @@ export default function DeveloperOptions() {
       },
     });
   };
+
   return (
     <ScrollView
       style={styles.screen}

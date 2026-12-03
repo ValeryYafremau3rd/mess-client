@@ -5,6 +5,12 @@ import type { ChannelPost } from '@/api/channels';
 import api from '@/api/rest/client';
 import useAuthStore from '@/store/account.store';
 
+/**
+ * Fetch a signed subscription snapshot and synchronize socket rooms, aborting if the account token changes mid-request.
+ *
+ * @param [socket] - Socket connection whose channel rooms should be synchronized.
+ * @returns The subscription snapshot, or undefined if no current connection remains.
+ */
 export async function syncChannelRooms(socket?: Socket) {
   if (!socket?.connected) return;
   const token = useAuthStore.getState().token;
@@ -20,9 +26,17 @@ export async function syncChannelRooms(socket?: Socket) {
   return data;
 }
 
+/**
+ * Prepend a new, unexpired channel post to matching cached first pages without duplicating its message ID.
+ *
+ * @param post - Incoming public channel post.
+ * @returns No value; updates the associated state or resources.
+ */
 export function cacheChannelPost(post: ChannelPost) {
-  if (!post?.channelId || !post.id || Date.parse(post.expiresAt) <= Date.now())
-    return;
+  const shouldIgnoreChannelPost =
+    !post?.channelId || !post.id || Date.parse(post.expiresAt) <= Date.now();
+
+  if (shouldIgnoreChannelPost) return;
   queryClient.setQueriesData(
     { queryKey: ['channel-posts', post.channelId] },
     (current: any) => {
@@ -42,11 +56,23 @@ export function cacheChannelPost(post: ChannelPost) {
     },
   );
 }
+/**
+ * Remove cached posts and profile data for a channel and invalidate channel listings.
+ *
+ * @param channelId - Channel identifier.
+ * @returns No value; updates the associated state or resources.
+ */
 export function removeChannel(channelId: string) {
   queryClient.removeQueries({ queryKey: ['channel-posts', channelId] });
   queryClient.setQueriesData({ queryKey: ['channel', channelId] }, () => null);
   void queryClient.invalidateQueries({ queryKey: ['channels'] });
 }
+/**
+ * Remove expired channel posts from cached history pages.
+ *
+ * @param [now=Date.now()] - Current time in milliseconds since the Unix epoch.
+ * @returns No value; updates the associated state or resources.
+ */
 export function pruneChannelPosts(now = Date.now()) {
   queryClient.setQueriesData({ queryKey: ['channel-posts'] }, (current: any) =>
     current?.pages
@@ -62,8 +88,19 @@ export function pruneChannelPosts(now = Date.now()) {
       : current,
   );
 }
+/**
+ * Register channel-post listeners and renew signed subscription snapshots while connected.
+ *
+ * @param socket - Socket connection receiving channel events.
+ * @returns No value; updates the associated state or resources.
+ */
 export function listenChannels(socket: Socket) {
   let renewal: ReturnType<typeof setInterval> | undefined;
+  /**
+   * Request channel-room synchronization and leave transient failures for a later retry.
+   *
+   * @returns No value; updates the associated state or resources.
+   */
   const sync = () => {
     void syncChannelRooms(socket).catch(() => {});
   };

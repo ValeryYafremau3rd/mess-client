@@ -1,4 +1,4 @@
-param([switch]$CheckTools)
+param([switch]$CheckTools, [switch]$Release)
 
 $ErrorActionPreference = 'Stop'
 $clientRoot = Split-Path -Parent $PSScriptRoot
@@ -45,7 +45,8 @@ try {
     }
 
     # A temporary drive alias also shortens absolute native build directories.
-    foreach ($letter in @('Z', 'Y', 'X', 'W', 'V', 'U', 'T')) {
+    $driveLetters = if ($Release) { @('Y', 'Z', 'X', 'W', 'V', 'U', 'T') } else { @('Z', 'Y', 'X', 'W', 'V', 'U', 'T') }
+    foreach ($letter in $driveLetters) {
         if (-not (Get-PSDrive -Name $letter -ErrorAction SilentlyContinue)) {
             & subst.exe "${letter}:" $clientRoot
             if ($LASTEXITCODE -eq 0) { $buildDrive = "${letter}:"; break }
@@ -80,15 +81,27 @@ android {
         }
         Push-Location (Join-Path $clientRoot 'android')
         try {
-            & .\gradlew.bat :app:assembleDebug --console=plain
+            if ($Release) {
+                # Load the production profile for Gradle and its Expo bundling process.
+                $env:EXPO_NO_DOTENV = '1'
+                & node --env-file=../.env.production -e "const {spawnSync}=require('node:child_process'); const r=spawnSync('cmd.exe',['/d','/c','gradlew.bat :app:assembleRelease --console=plain'],{stdio:'inherit',cwd:process.cwd(),env:process.env}); process.exit(r.status ?? 1)"
+            } else {
+                & .\gradlew.bat :app:assembleDebug --console=plain
+            }
             if ($LASTEXITCODE -ne 0) { throw 'Gradle APK build failed.' }
         } finally { Pop-Location }
     } finally { Pop-Location }
 
-    $apkPath = Join-Path $clientRoot 'android\app\build\outputs\apk\debug\app-debug.apk'
+    $variant = if ($Release) { 'release' } else { 'debug' }
+    $apkPath = Join-Path $clientRoot "android\app\build\outputs\apk\$variant\app-$variant.apk"
     if (-not (Test-Path -LiteralPath $apkPath)) { throw 'Build finished without the expected APK.' }
+    if ($Release) {
+        $releasePath = Join-Path $clientRoot 'app-release.apk'
+        Move-Item -LiteralPath $apkPath -Destination $releasePath -Force
+        $apkPath = $releasePath
+    }
     Write-Host "APK created: $apkPath"
-    Write-Host 'This debug APK requires Metro: npx expo start --dev-client --lan'
+    if (-not $Release) { Write-Host 'This debug APK requires Metro: npx expo start --dev-client --lan' }
 } catch {
     Write-Host "APK build failed: $($_.Exception.Message)" -ForegroundColor Red
     exit 1

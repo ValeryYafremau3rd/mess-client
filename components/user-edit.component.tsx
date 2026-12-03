@@ -14,6 +14,15 @@ type Props = {
   saving?: boolean;
 };
 
+/**
+ * Edit an account display name, save only valid changes and display save failures.
+ *
+ * @param props - Component properties.
+ * @param props.user - Account profile whose display name is being edited.
+ * @param props.onChange - Asynchronous callback saving the new display name.
+ * @param [props.saving=false] - Whether an external profile save is running.
+ * @returns The display-name editor.
+ */
 export default function UserEdit({ user, onChange, saving = false }: Props) {
   const [name, setName] = useState(user.name || '');
   const [error, setError] = useState('');
@@ -23,6 +32,11 @@ export default function UserEdit({ user, onChange, saving = false }: Props) {
   const changed = name.trim() !== (user.name || '');
   const canSave = changed && Boolean(name.trim()) && !saving;
 
+  /**
+   * Save a valid changed display name and display recoverable failures in the editor.
+   *
+   * @returns A promise that resolves after the operation completes.
+   */
   const save = async () => {
     if (!canSave) return;
     setError('');

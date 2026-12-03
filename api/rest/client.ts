@@ -29,11 +29,12 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const token = useAuthStore.getState().token;
-    if (
+    const isCurrentSessionUnauthorized =
       error.response?.status === 401 &&
       token &&
-      error.config?.headers?.Authorization === `Bearer ${token}`
-    ) {
+      error.config?.headers?.Authorization === `Bearer ${token}`;
+
+    if (isCurrentSessionUnauthorized) {
       await expireLocalAccount();
     }
     return Promise.reject(error);

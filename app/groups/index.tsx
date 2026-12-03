@@ -12,6 +12,11 @@ import { ChatList } from '@/components/chat/chat-list.component';
 import ConversationRow from '@/components/chat/conversation-row.component';
 import { fetchGroups } from '@/api/groups';
 
+/**
+ * Gate the private-group browser behind account access.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 export default function GroupsPage() {
   return (
     <AccountGate>
@@ -19,19 +24,27 @@ export default function GroupsPage() {
     </AccountGate>
   );
 }
+/**
+ * Load the current account groups and open group creation.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 function GroupsContent() {
   const userId = useAuthStore((state) => state.account.id);
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
+
   const groups = useQuery({
     queryKey: ['groups', userId],
     queryFn: fetchGroups,
     meta: { persist: false },
     refetchInterval: 15000,
   });
+
   const rows = (groups.data?.items || []).filter((group) =>
     group.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
+
   return (
     <View style={styles.page}>
       <PageHeader

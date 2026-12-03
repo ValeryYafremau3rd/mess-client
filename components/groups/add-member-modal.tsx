@@ -17,6 +17,15 @@ import useContacts from '@/hooks/contacts/useContacts';
 import { addGroupMember, Group } from '@/api/groups';
 import useConfirmation from '@/hooks/useConfirmation';
 
+/**
+ * Search contacts or active users and confirm an invitation to the selected private group.
+ *
+ * @param props - Component properties.
+ * @param props.group - Current private-group profile and active member snapshot.
+ * @param props.close - Callback closing the editor or modal.
+ * @param props.onAdded - Callback refreshing the group after a successful invitation.
+ * @returns The member-search modal and its confirmation dialog.
+ */
 export default function AddMemberModal({
   group,
   close,
@@ -32,6 +41,7 @@ export default function AddMemberModal({
   const searching = search.query.trim().length > 0;
   const results = searching ? search : contacts;
   const [error, setError] = useState('');
+
   const add = useMutation({
     mutationFn: (userId: string) => addGroupMember(group.id, userId),
     onSuccess: () => {
@@ -43,6 +53,7 @@ export default function AddMemberModal({
         'Person could not be added. They may have expired, or the group may have 20 members.',
       ),
   });
+
   return (
     <Modal
       transparent
@@ -104,6 +115,11 @@ export default function AddMemberModal({
               const member = group.members.some(
                 (person) => person.id === String(user.id),
               );
+              /**
+               * Ask for confirmation before adding the selected search result to the group.
+               *
+               * @returns No value; updates the associated state or resources.
+               */
               const invite = () =>
                 confirmation.ask({
                   title: 'Add person?',

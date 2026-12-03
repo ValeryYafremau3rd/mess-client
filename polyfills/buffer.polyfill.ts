@@ -4,6 +4,12 @@ import 'react-native-get-random-values';
 
 globalThis.Buffer = Buffer;
 
+/**
+ * Generate cryptographically secure bytes through Expo for the Signal runtime compatibility shim.
+ *
+ * @param size - Number of random bytes to generate.
+ * @returns A Buffer containing the requested number of random bytes.
+ */
 const randomBytes = (size: number) => {
   const bytes = getRandomValues(new Uint8Array(size));
   return Buffer.from(bytes);

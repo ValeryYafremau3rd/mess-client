@@ -18,6 +18,17 @@ import {
   saveConversation,
 } from '@/api/conversation-profile';
 
+/**
+ * Edit or create a group/channel profile, validate a selected logo and refresh profile caches after saving.
+ *
+ * @param props - Component properties.
+ * @param props.kind - Whether the conversation is a private group or a public channel.
+ * @param props.initial - Existing profile to edit; omit to create a new conversation.
+ * @param props.close - Callback closing the editor or modal.
+ * @param props.onSaved - Optional callback receiving the saved profile.
+ * @param props.children - Content rendered inside the component.
+ * @returns The profile editor modal.
+ */
 export default function ConversationEditor({
   kind,
   initial,
@@ -39,6 +50,7 @@ export default function ConversationEditor({
   const [error, setError] = useState('');
   const [picking, setPicking] = useState(false);
   const noun = kind === 'groups' ? 'group' : 'channel';
+
   const save = useMutation({
     mutationFn: () =>
       saveConversation(
@@ -64,7 +76,14 @@ export default function ConversationEditor({
           : 'Changes could not be saved. Please try again.',
       ),
   });
+
   const busy = save.isPending || picking;
+
+  /**
+   * Select and validate a replacement conversation logo while keeping picker and error state in sync.
+   *
+   * @returns A promise that resolves after the operation completes.
+   */
   const chooseLogo = async () => {
     setError('');
     setPicking(true);
@@ -76,7 +95,10 @@ export default function ConversationEditor({
       });
       if (picked.canceled) return;
       const asset = picked.assets[0];
-      if ((asset.fileSize || asset.file?.size || 0) > 1024 * 1024)
+      const isSelectedLogoTooLarge =
+        (asset.fileSize || asset.file?.size || 0) > 1024 * 1024;
+
+      if (isSelectedLogoTooLarge)
         throw new Error('Choose a JPEG, PNG or WebP image up to 1 MB');
       setImage(asset);
       setRemoveLogo(false);
@@ -88,7 +110,9 @@ export default function ConversationEditor({
       setPicking(false);
     }
   };
+
   const logo = image?.uri || (removeLogo ? null : initial?.logo || null);
+
   return (
     <Modal
       transparent

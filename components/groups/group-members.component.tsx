@@ -6,10 +6,18 @@ import Avatar from '@/components/avatar.component';
 import ConversationRow from '@/components/chat/conversation-row.component';
 import useConfirmation from '@/hooks/useConfirmation';
 
+/**
+ * List group members and expose confirmed member removal to the group owner.
+ *
+ * @param props - Component properties.
+ * @param props.group - Current private-group profile and active member snapshot.
+ * @returns The member list with eligible management actions.
+ */
 export default function GroupMembers({ group }: { group: Group }) {
   const confirmation = useConfirmation();
   const queryClient = useQueryClient();
   const [error, setError] = useState('');
+
   const remove = useMutation({
     mutationFn: (id: string) => removeGroupMember(group.id, id),
     onSuccess: () => {
@@ -18,6 +26,7 @@ export default function GroupMembers({ group }: { group: Group }) {
     },
     onError: () => setError('Member could not be removed. Please try again.'),
   });
+
   return (
     <View>
       <Text

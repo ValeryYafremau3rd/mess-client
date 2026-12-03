@@ -1,3 +1,4 @@
+import ChatActionsMenu from '@/components/chat/chat-actions-menu.component';
 import ConversationScreen from '@/components/conversation-screen.component';
 import { QUERY_KEYS } from '@/api/query-keys.constants';
 import { getUserById } from '@/api/rest/users.api';
@@ -9,13 +10,18 @@ import { useChatHistory } from '@/hooks/chats/useChatHistory';
 import useAuthStore from '@/store/account.store';
 import { useMessageStore } from '@/store/message.strore';
 import { useQuery } from '@tanstack/react-query';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import AccountGate from '@/components/account-gate.component';
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ImagePickerAsset } from 'expo-image-picker';
 
+/**
+ * Gate a private conversation behind account access.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 export default function ChatScreenPage() {
   return (
     <AccountGate>
@@ -24,6 +30,11 @@ export default function ChatScreenPage() {
   );
 }
 
+/**
+ * Load a contact profile and local private-message history, then send encrypted text or images.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 function ChatScreenContent() {
   const { id } = useLocalSearchParams();
   const chatId = String(id);
@@ -40,16 +51,13 @@ function ChatScreenContent() {
 
   const { messages } = useChatHistory(chatId);
 
-  const formattedMessages = useMemo(() => {
-    return messages.map((item) => ({
-      ...item,
-      sender: {
-        id: item.sender?.id,
-        name: String(item.from) === chatId ? item.sender?.name : 'Me',
-      },
-    }));
-  }, [messages, chatId]);
-
+  /**
+   * Send a private message and persist the accepted sender copy; display and rethrow failures so the composer retains its draft.
+   *
+   * @param text - Message text or optional image caption.
+   * @param [image] - Optional selected image.
+   * @returns A promise that resolves after the operation completes.
+   */
   const handleSendMessage = async (text: string, image?: ImagePickerAsset) => {
     try {
       setSendError('');
@@ -84,10 +92,11 @@ function ChatScreenContent() {
         <Text style={styles.headerText} numberOfLines={1}>
           {chat?.name || 'Conversation'}
         </Text>
+        <ChatActionsMenu chatId={chatId} title={chat?.name || 'Conversation'} />
       </View>
 
       <ChatMessageList
-        messages={formattedMessages}
+        messages={messages}
         hasNextPage={false}
         isFetchingNextPage={false}
         fetchNextPage={() => {}}
@@ -104,7 +113,6 @@ function ChatScreenContent() {
 const styles = StyleSheet.create({
   header: {
     padding: 20,
-    paddingTop: 50,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -119,13 +127,4 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   backButton: { padding: 4 },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 15,
-    backgroundColor: '#e5edff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { color: '#2563eb', fontSize: 18, fontWeight: '600' },
 });

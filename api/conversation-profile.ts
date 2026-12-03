@@ -10,6 +10,13 @@ export type ConversationProfile = {
   logo?: string | null;
 };
 
+/**
+ * Fetch a group or channel profile to obtain its logo.
+ *
+ * @param kind - Group or channel endpoint family.
+ * @param id - Conversation identifier.
+ * @returns The logo data URL, or null when none is configured.
+ */
 export async function fetchConversationLogo(
   kind: ConversationKind,
   id: string,
@@ -20,6 +27,16 @@ export async function fetchConversationLogo(
   return data.logo || null;
 }
 
+/**
+ * Create or update a group or channel profile using a multipart request.
+ *
+ * @param kind - Group or channel endpoint family.
+ * @param id - Existing conversation identifier; undefined creates a new conversation.
+ * @param details - Name and description to save.
+ * @param [image] - Optional replacement logo selected by the user.
+ * @param [removeLogo=false] - Whether to remove the current logo instead of preserving it.
+ * @returns The saved conversation profile.
+ */
 export async function saveConversation(
   kind: ConversationKind,
   id: string | undefined,

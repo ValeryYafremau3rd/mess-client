@@ -3,6 +3,17 @@ import { fetchConversationLogo } from '@/api/conversation-profile';
 import Avatar from './avatar.component';
 import type { ConversationKind } from '@/api/conversation-profile';
 
+/**
+ * Render a group or channel logo, fetching its REST profile when the supplied logo is undefined.
+ *
+ * @param props - Component properties.
+ * @param props.kind - Whether the conversation is a private group or a public channel.
+ * @param props.id - Conversation identifier used for profile lookup.
+ * @param props.name - Display name used for labels or an initial fallback.
+ * @param props.logo - Supplied logo data URL; undefined allows fetching and null selects the fallback.
+ * @param props.size - Avatar width and height in layout units.
+ * @returns The conversation logo or name-initial fallback.
+ */
 export default function ConversationAvatar({
   kind,
   id,

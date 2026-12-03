@@ -9,6 +9,11 @@ import useAuthStore from '@/store/account.store';
 import { AppState } from 'react-native';
 import { useEffect } from 'react';
 
+/**
+ * Maintain account heartbeats, token refresh, socket lifecycle and local expiry while the app is active.
+ *
+ * @returns No value; installs lifecycle effects and their cleanup.
+ */
 export default function useWebSocket() {
   const hasAccount = useAuthStore((state) => Boolean(state.token));
   useEffect(() => {
@@ -16,8 +21,16 @@ export default function useWebSocket() {
       disconnectChatSocket();
       return;
     }
+
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+
+    /**
+     * Schedule local account cleanup for the latest server-reported inactivity deadline.
+     *
+     * @param expiresAt - Account expiry as an ISO date-time string.
+     * @returns No value; updates the associated state or resources.
+     */
     const armExpiry = (expiresAt: string) => {
       const remaining = Date.parse(expiresAt) - Date.now();
       if (!Number.isFinite(remaining)) return;
@@ -27,8 +40,15 @@ export default function useWebSocket() {
         Math.max(0, remaining),
       );
     };
+
     let checking = false;
     let nextSocketRefresh = 0;
+
+    /**
+     * Renew account state while active, serialize checks and reconnect the socket when required. Temporary failures are retried by later checks.
+     *
+     * @returns A promise that resolves after the operation completes.
+     */
     const check = async () => {
       if (checking || AppState.currentState !== 'active') return;
       checking = true;
@@ -49,11 +69,13 @@ export default function useWebSocket() {
         checking = false;
       }
     };
+
     void check();
     const heartbeat = setInterval(() => void check(), 30000);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void check();
     });
+
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);

@@ -4,11 +4,21 @@ let signalModule: Promise<
   typeof import('@privacyresearch/libsignal-protocol-typescript')
 >;
 
+/**
+ * Load and cache the Signal library after configuring cryptography for the current runtime.
+ *
+ * @returns A shared promise for the initialized Signal module.
+ */
 export function loadSignal() {
   signalModule ??= initializeSignal();
   return signalModule;
 }
 
+/**
+ * Initialize Signal with browser WebCrypto or the bundled SubtleCrypto fallback seeded by Expo secure randomness.
+ *
+ * @returns The initialized Signal module.
+ */
 async function initializeSignal() {
   const signal = await import('@privacyresearch/libsignal-protocol-typescript');
   if (!globalThis.crypto?.subtle) {

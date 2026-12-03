@@ -24,6 +24,11 @@ import { socket } from '@/api/websocket/client';
 import { syncChannelRooms } from '@/api/websocket/channels';
 import useConfirmation from '@/hooks/useConfirmation';
 
+/**
+ * Gate the channel browser behind account hydration and authentication.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 export default function ChannelsPage() {
   return (
     <AccountGate>
@@ -32,6 +37,14 @@ export default function ChannelsPage() {
   );
 }
 
+/**
+ * Render a channel preview with a confirmed subscribe/unsubscribe action.
+ *
+ * @param props - Component properties.
+ * @param props.channel - Channel profile and subscription state displayed by the row.
+ * @param props.onError - Callback displaying a failed subscription action.
+ * @returns The channel row and confirmation dialog.
+ */
 function ChannelRow({
   channel,
   onError,
@@ -41,6 +54,7 @@ function ChannelRow({
 }) {
   const confirmation = useConfirmation();
   const queryClient = useQueryClient();
+
   const toggle = useMutation({
     mutationFn: (unsubscribe: boolean) =>
       unsubscribe
@@ -54,6 +68,7 @@ function ChannelRow({
     onError: () =>
       onError('Subscription could not be updated. Please try again.'),
   });
+
   return (
     <>
       <ConversationRow
@@ -97,6 +112,11 @@ function ChannelRow({
   );
 }
 
+/**
+ * Browse subscribed channels or paginated public search results and open channel creation.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 function ChannelsContent() {
   const userId = useAuthStore((state) => state.account.id);
   const [search, setSearch] = useState('');
@@ -107,6 +127,7 @@ function ChannelsContent() {
     const timer = setTimeout(() => setDebounced(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
+
   const channels = useInfiniteQuery({
     queryKey: ['channels', userId, debounced],
     queryFn: ({ pageParam }) => fetchChannels(debounced, pageParam),
@@ -115,7 +136,9 @@ function ChannelsContent() {
     meta: { persist: false },
     refetchInterval: 15000,
   });
+
   const rows = channels.data?.pages.flatMap((page) => page.items) || [];
+
   return (
     <View style={styles.page}>
       <PageHeader

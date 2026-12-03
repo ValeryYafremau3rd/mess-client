@@ -2,6 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+/**
+ * Render a safe-area-aware page title, subtitle and optional creation action.
+ *
+ * @param props - Component properties.
+ * @param props.title - Primary title displayed by the component.
+ * @param props.subtitle - Supporting descriptive or preview text.
+ * @param props.onCreate - Optional callback opening the creation interface.
+ * @param props.createLabel - Accessible label for the creation action.
+ * @returns The page header.
+ */
 export default function PageHeader({
   title,
   subtitle,

@@ -43,6 +43,13 @@ export type ChannelPostPage = {
   nextCursor: string | null;
 };
 
+/**
+ * Load subscribed channels or search public channels, then annotate search results with ownership and subscription state.
+ *
+ * @param search - Channel-name search text; empty text loads subscribed channels.
+ * @param cursor - Pagination cursor from the corresponding listing or search, or null for the first page.
+ * @returns A page of channels and the cursor for the next page.
+ */
 export async function fetchChannels(
   search: string,
   cursor: string | string[] | null,
@@ -74,18 +81,49 @@ export async function fetchChannels(
     })
   ).data;
 }
+/**
+ * Fetch the current public profile and subscription state of a channel.
+ *
+ * @param id - Channel identifier.
+ * @returns The channel profile.
+ */
 export async function fetchChannel(id: string) {
   return (await api.get<Channel>(ENDPOINTS.channels.detail(id))).data;
 }
+/**
+ * Subscribe the current account to a channel.
+ *
+ * @param id - Channel identifier.
+ * @returns The updated channel profile.
+ */
 export async function subscribeChannel(id: string) {
   return (await api.post<Channel>(ENDPOINTS.channels.subscription(id))).data;
 }
+/**
+ * Remove the current account from a channel subscription.
+ *
+ * @param id - Channel identifier.
+ * @returns The updated channel profile.
+ */
 export async function unsubscribeChannel(id: string) {
   return (await api.delete<Channel>(ENDPOINTS.channels.subscription(id))).data;
 }
+/**
+ * Delete a channel owned by the current account.
+ *
+ * @param id - Channel identifier.
+ * @returns A promise that resolves after the operation completes.
+ */
 export async function deleteChannel(id: string) {
   await api.delete(ENDPOINTS.channels.detail(id));
 }
+/**
+ * Request a page of unexpired channel posts through the connected socket.
+ *
+ * @param id - Channel identifier.
+ * @param cursor - History cursor from the previous page, or null for the newest page.
+ * @returns The post page and its next history cursor.
+ */
 export async function fetchChannelPosts(id: string, cursor: string | null) {
   if (!socket?.connected) throw new Error('Connect to retrieve messages');
   const result = await socket
@@ -97,6 +135,14 @@ export async function fetchChannelPosts(id: string, cursor: string | null) {
     nextCursor: result.nextCursor,
   } as ChannelPostPage;
 }
+/**
+ * Publish a channel broadcast with an optional public image. Refresh permissions before sending and remove abandoned uploads when publication has not started.
+ *
+ * @param id - Channel identifier.
+ * @param body - Client-generated message identifier and broadcast text.
+ * @param [selectedImage] - Optional image selected for the broadcast.
+ * @returns The accepted channel post.
+ */
 export async function publishChannelPost(
   id: string,
   body: { id: string; message: string },
@@ -104,11 +150,15 @@ export async function publishChannelPost(
 ) {
   if (!socket?.connected)
     throw new Error('Connect before publishing a broadcast');
+
   const accountId = useAuthStore.getState().account.id;
   const grant = await syncChannelRooms(socket);
+
   if (!grant) throw new Error('Refresh channel permissions');
+
   let attachmentId: string | undefined;
   let emitted = false;
+
   try {
     if (selectedImage) {
       if (!selectedImage.base64) throw new Error('Image could not be read');

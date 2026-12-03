@@ -3,6 +3,19 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ChatListItem from './chat-item-list.component';
 
+/**
+ * Render conversation rows with configurable empty state and guarded pagination.
+ *
+ * @param props - Component properties.
+ * @param props.chats - Conversation rows to display.
+ * @param props.hasNextPage - Whether another page of results is available.
+ * @param props.isFetchingNextPage - Whether a pagination request is already running.
+ * @param props.fetchNextPage - Callback requesting the next history or result page.
+ * @param props.renderChat - Optional renderer overriding the default contact row.
+ * @param [props.emptyTitle='Start a conversation'] - Title shown when there are no conversations.
+ * @param [props.emptyText='Search for someone to add to your contacts.'] - Supporting text for the empty list.
+ * @returns The conversation list and its empty-state content.
+ */
 export function ChatList({
   chats,
   hasNextPage,
@@ -61,6 +74,4 @@ const styles = StyleSheet.create({
     marginTop: 8,
     textAlign: 'center',
   },
-  center: { flex: 1, justifyContent: 'center' },
-  header: { fontSize: 22, fontWeight: 'bold', padding: 20, color: '#333' },
 });

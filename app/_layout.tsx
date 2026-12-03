@@ -17,12 +17,21 @@ import {
   View,
 } from 'react-native';
 import { useEffect, useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { loadDeveloperSettings } from '@/config/api';
 import { useMessageStore } from '@/store/message.strore';
 import DesktopNavigation from '@/components/desktop-navigation.component';
 import useAccountAccess from '@/hooks/useAccountAccess';
 import { pruneChannelPosts } from '@/api/websocket/channels';
 
+/**
+ * Render a noninteractive tab button while preserving its layout and accessible disabled state.
+ *
+ * @param props - Component properties.
+ * @param props.children - Content rendered inside the component.
+ * @param props.style - Navigator-provided tab-button styles.
+ * @returns The disabled tab container.
+ */
 function DisabledTabButton({ children, style }: BottomTabBarButtonProps) {
   return (
     <View
@@ -43,16 +52,29 @@ const asyncStoragePersister = createAsyncStoragePersister({
   throttleTime: 1000,
 });
 
+/**
+ * Load persisted endpoint overrides before mounting the application; expose a retry when settings cannot be loaded.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  /**
+   * Load developer endpoint settings and update bootstrap success or failure state.
+   *
+   * @returns No value; updates the associated state or resources.
+   */
   const load = () => {
     setFailed(false);
     void loadDeveloperSettings()
       .then(() => setReady(true))
       .catch(() => setFailed(true));
   };
+
   useEffect(load, []);
+
   if (!ready)
     return (
       <View
@@ -75,15 +97,34 @@ export default function RootLayout() {
         )}
       </View>
     );
-  return <AppLayout />;
+
+  return (
+    <SafeAreaView
+      edges={Platform.OS === 'android' ? ['bottom'] : []}
+      style={{ flex: 1, backgroundColor: '#ffffff' }}
+    >
+      <AppLayout />
+    </SafeAreaView>
+  );
 }
 
+/**
+ * Provide persisted query caching, account/socket lifecycle effects and responsive account-gated navigation.
+ *
+ * @returns The corresponding screen or application layout.
+ */
 function AppLayout() {
   const { width } = useWindowDimensions();
   const desktop = Platform.OS === 'web' && width >= 900;
   const { hasAccount } = useAccountAccess();
   useWebSocket();
+
   useEffect(() => {
+    /**
+     * Prune local chats after hydration and remove expired channel posts from the query cache.
+     *
+     * @returns No value; updates the associated state or resources.
+     */
     const prune = () => {
       if (useMessageStore.persist.hasHydrated())
         useMessageStore.getState().pruneExpired();
@@ -115,6 +156,7 @@ function AppLayout() {
       }}
     >
       <Tabs
+        safeAreaInsets={Platform.OS === 'android' ? { bottom: 0 } : undefined}
         tabBar={(props) =>
           desktop ? (
             <DesktopNavigation {...props} />

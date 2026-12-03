@@ -3,6 +3,11 @@ import { QUERY_KEYS } from '@/api/query-keys.constants';
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
+/**
+ * Debounce display-name input for one second and paginate matching users through GraphQL.
+ *
+ * @returns Flattened search results, search input controls and pagination/loading state.
+ */
 export default function useSearchUsers() {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedTerm, setDebouncedTerm] = useState('');

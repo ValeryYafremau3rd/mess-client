@@ -1,5 +1,13 @@
 import { messageTime, retainMessages } from './message-retention';
 
+/**
+ * Merge saved contacts with unexpired private chats, including unknown senders, and sort by most recent message.
+ *
+ * @param contacts - Saved contact profiles.
+ * @param chats - Locally stored messages indexed by conversation identifier.
+ * @param ownerId - Current account identifier to exclude from conversation rows.
+ * @returns Conversation rows with preview text and timestamps; inputs are not modified.
+ */
 export function mergeConversations(
   contacts: any[],
   chats: Record<string, any[]>,
@@ -9,7 +17,10 @@ export function mergeConversations(
     contacts.map((contact) => [String(contact.id), contact]),
   );
   for (const [id, messages] of Object.entries(retainMessages(chats))) {
-    if (id.startsWith('group:') || id === ownerId || !messages.length) continue;
+    const shouldSkipConversation =
+      id.startsWith('group:') || id === ownerId || !messages.length;
+
+    if (shouldSkipConversation) continue;
     const latest = [...messages].sort(
       (a, b) => messageTime(b) - messageTime(a),
     )[0];

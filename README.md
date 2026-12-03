@@ -1,3 +1,32 @@
+# Unit tests
+
+Use Node.js 22.12 or newer and install dependencies with `npm ci`.
+
+```sh
+npm run test:unit
+npm test
+npm run typecheck
+```
+
+`test:unit` covers message retention, date labels, developer settings, and local
+account cleanup. `npm test` also runs the existing encrypted message and group
+flows. Tests use Node's built-in test runner, in-memory storage, and mocked network
+clients; Expo, a backend, databases, and production environment files are not needed.
+
+Place focused logic tests in `tests/*.unit.test.cjs`; both commands discover these
+automatically. The test-only loader in `tests/runtime.cjs` loads TypeScript modules
+and replaces native platform dependencies. Keep time-based tests deterministic by
+passing fixed timestamps instead of waiting for timers.
+
+## Android release APK on Windows
+
+Run `npm run build:apk:release` from `mess-client`. The build uses
+`.env.production` and embeds the JavaScript bundle, so Metro is not required.
+The APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
+Clear saved developer server overrides in the app to use the production URLs.
+The current Android release configuration uses the debug signing key for local
+testing; configure a private release key before public distribution.
+
 # Client environments
 
 Run these commands from `mess-client` after starting the matching backend:

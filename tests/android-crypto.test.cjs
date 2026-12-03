@@ -2,8 +2,36 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { webcrypto } = require('node:crypto');
 const { runtime } = require('./runtime.cjs');
+const Module = require('node:module');
+const fs = require('node:fs');
+const babel = require('@babel/core');
 
-test('Signal works when the runtime has secure randomness without SubtleCrypto', async () => {
+// Exercise the actual Curve25519 dependency with the same transform as Metro,
+// under React Native's UTF-8-only TextDecoder implementation.
+const NativeTextDecoder = globalThis.TextDecoder;
+globalThis.TextDecoder = class extends NativeTextDecoder {
+  constructor(encoding = 'utf-8', options) {
+    if (!['utf8', 'utf-8'].includes(encoding.toLowerCase()))
+      throw new RangeError(`Unknown encoding: ${encoding}`);
+    super(encoding, options);
+  }
+};
+const loadJavaScript = Module._extensions['.js'];
+Module._extensions['.js'] = function (module, filename) {
+  if (filename.replace(/\\/g, '/').endsWith('/@privacyresearch/curve25519-typescript/lib/built/curveasm.js')) {
+    const result = babel.transformSync(fs.readFileSync(filename, 'utf8'), {
+      filename,
+      configFile: false,
+      babelrc: false,
+      plugins: [require('../scripts/babel-curve-decoder.cjs')],
+    });
+    module._compile(result.code, filename);
+    return;
+  }
+  return loadJavaScript(module, filename);
+};
+
+test('Signal works with a UTF-8-only decoder and secure randomness without SubtleCrypto', async () => {
   globalThis.self = globalThis; // React Native setupGlobals provides this alias.
   Object.defineProperty(globalThis, 'crypto', {
     configurable: true,
